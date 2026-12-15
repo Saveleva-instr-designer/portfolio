@@ -341,7 +341,7 @@
           </div>
 
           <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
-            <span><strong>Языки:</strong> Русский (родной), Английский — разговорный, Испанский — A1</span>
+            <span><strong>Языки:</strong> Русский (родной), Английский — C1, Испанский — A1</span>
           </div>
         </div>
       </div>
@@ -692,8 +692,8 @@
       </div>
 
       <div class="mt-4 space-y-4 text-sm text-slate-700 leading-relaxed">
-        <div id="caseModalIllustration" class="rounded-2xl overflow-hidden border border-slate-200 bg-slate-50">
-          <!-- Иллюстрация кейса -->
+        <div id="caseModalIllustration" class="rounded-2xl overflow-hidden border border-slate-200">
+          <!-- Фирменная векторная плашка кейса -->
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -723,6 +723,13 @@
             <span id="caseModalExternalText">Открыть портал с курсами</span>
             <span>↗</span>
           </a>
+        </div>
+
+        <div id="caseModalScreenshotWrap" class="hidden pt-1">
+          <div class="text-xs font-bold uppercase text-slate-500 mb-1.5">Примеры материалов</div>
+          <div id="caseModalScreenshot" class="rounded-2xl overflow-hidden border border-slate-200 bg-slate-100">
+            <!-- Отдельный блок для скриншотов при их наличии -->
+          </div>
         </div>
 
         <div class="pt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100">
@@ -795,7 +802,8 @@
         solution: 'Проектирую модульные слайдовые курсы и лонгриды с интерактивными схемами, ветвящимися рабочими ситуациями, диалоговыми тренажёрами и проверочными квизами. Адаптирую подачу под целевую аудиторию — от технических специалистов (QA, разработка) до руководителей и команд продаж.',
         result: 'Средняя доходимость (COR) по корпоративным программам — 85%, оценка удовлетворённости (CSI) — 8.6/10, сокращение времени погружения сотрудников в процессы.',
         tools: ['iSpring Suite', 'Articulate Rise', 'Websoft LMS', 'Photoshop'],
-        imageFile: 'screen-elearning.jpg',
+        imageBase: 'screen-elearning',
+        preferredExt: 'jpg',
         svgIllustration: `
           <svg viewBox="0 0 400 160" class="w-full h-36 bg-blue-950">
             <rect x="24" y="22" width="352" height="116" rx="12" fill="#172554" stroke="#3b82f6" stroke-width="1.5"/>
@@ -853,7 +861,8 @@
         solution: 'Разбила сложные темы на короткие тематические скринкасты по 5–10 минут, подготовила раскадровки с акцентами на интерфейсе, выполнила монтаж и чистку звука, дополнила каждый урок тестом и конспектом.',
         result: 'Высокая вовлечённость за счёт дробления на микро-модули и немедленного закрепления на практических заданиях.',
         tools: ['Adobe Premiere Pro', 'Adobe Audition', 'OBS Studio'],
-        imageFile: 'screen-video.jpg',
+        imageBase: 'screen-video',
+        preferredExt: 'jpg',
         svgIllustration: `
           <svg viewBox="0 0 400 160" class="w-full h-36 bg-slate-800">
             <rect x="30" y="20" width="340" height="96" rx="10" fill="#0f172a" stroke="#475569"/>
@@ -876,7 +885,8 @@
         solution: 'Разработала пошаговые методические руководства, наглядные схемы подключения датчиков и приводов, практические кейсы и критерии оценки для соревнований на русском и английском языках.',
         result: 'Программы успешно масштабированы и внедрены более чем в 300 клубах и государственных школах в 7 странах мира.',
         tools: ['Adobe Illustrator', 'Adobe Acrobat', 'Miro', 'Английский язык'],
-        imageFile: 'screen-robotics.png',
+        imageBase: 'screen-robotics',
+        preferredExt: 'png',
         svgIllustration: `
           <svg viewBox="0 0 400 160" class="w-full h-36 bg-emerald-950">
             <rect x="24" y="22" width="165" height="116" rx="10" fill="#064e3b" stroke="#10b981" stroke-width="1.5"/>
@@ -1032,54 +1042,83 @@
     // ==================== КЕЙСЫ И ФИЛЬТРЫ ====================
 
     /**
-     * При отсутствии файла скриншота в папке проекта плавно переключается на встроенную SVG-схему.
+     * Формирует список возможных имён файла с учётом регистра и расширений на GitHub Pages
+     */
+    function getImageCandidates(baseName, preferredExt) {
+      const exts = preferredExt === 'png'
+        ? ['png', 'jpg', 'PNG', 'JPG', 'jpeg', 'JPEG', 'png.png', 'jpg.png']
+        : ['jpg', 'png', 'JPG', 'PNG', 'jpeg', 'JPEG', 'jpg.png', 'png.png'];
+      return exts.map((ext) => `${baseName}.${ext}`);
+    }
+
+    /**
+     * Последовательно проверяет варианты расширения файла; если файл отсутствует — аккуратно скрывает блок скриншота
      */
     function handleCaseImageError(imgEl) {
-      imgEl.classList.add('hidden');
-      const fallback = imgEl.parentElement.querySelector('.case-svg-fallback');
-      if (fallback) {
-        fallback.classList.remove('hidden');
+      const remaining = (imgEl.dataset.fallbacks || '').split('|').filter(Boolean);
+      if (remaining.length > 0) {
+        const nextSrc = remaining.shift();
+        imgEl.dataset.fallbacks = remaining.join('|');
+        imgEl.src = nextSrc;
+        return;
       }
-      const zoomHint = imgEl.parentElement.querySelector('.case-zoom-hint');
-      if (zoomHint) {
-        zoomHint.classList.add('hidden');
+
+      const wrapper = imgEl.closest('.case-screenshot-wrap');
+      if (wrapper) {
+        wrapper.classList.add('hidden');
       }
     }
 
-    function renderCaseVisual(item, isModal) {
-      if (!item.imageFile) {
-        return `<div class="border-b border-slate-100">${item.svgIllustration}</div>`;
+    /**
+     * Рендерит отдельный блок скриншота (только если у кейса указан файл изображения)
+     */
+    function renderCaseScreenshot(item, isModal) {
+      if (!item.imageBase) {
+        return '';
       }
+
+      const candidates = getImageCandidates(item.imageBase, item.preferredExt);
+      const initialSrc = candidates[0];
+      const fallbackList = candidates.slice(1).join('|');
 
       if (isModal) {
         return `
-          <div class="relative bg-slate-900">
+          <div class="case-screenshot-wrap relative bg-slate-100">
             <img
-              src="${item.imageFile}"
+              src="${initialSrc}"
+              data-fallbacks="${fallbackList}"
               alt="${item.title}"
               title="Нажмите, чтобы открыть скриншот в полном размере"
               onclick="window.open(this.src, '_blank')"
-              class="w-full max-h-[460px] object-contain mx-auto cursor-zoom-in"
+              class="w-full max-h-[460px] object-contain mx-auto p-2 cursor-zoom-in"
               onerror="handleCaseImageError(this)"
             />
-            <div class="case-svg-fallback hidden">${item.svgIllustration}</div>
-            <div class="case-zoom-hint px-3 py-1.5 bg-slate-950/90 text-[11px] text-slate-300 text-right border-t border-slate-800">
-              Нажмите на скриншот, чтобы открыть в полном размере ↗
+            <div class="px-3.5 py-2 bg-white text-xs text-slate-600 flex items-center justify-between border-t border-slate-200">
+              <span>Фрагменты учебных материалов</span>
+              <span class="text-blue-600 font-semibold">Открыть в полном размере ↗</span>
             </div>
           </div>
         `;
       }
 
       return `
-        <div class="relative border-b border-slate-100 bg-slate-900 overflow-hidden h-36">
+        <div
+          data-open-case-img="${item.id}"
+          class="case-screenshot-wrap mt-2 rounded-xl border border-slate-200 bg-slate-50 overflow-hidden cursor-pointer group/preview"
+          title="Нажмите, чтобы открыть разбор кейса и рассмотреть материалы крупнее"
+        >
           <img
-            src="${item.imageFile}"
+            src="${initialSrc}"
+            data-fallbacks="${fallbackList}"
             alt="${item.title}"
-            class="w-full h-36 object-cover object-top"
+            class="w-full h-36 object-contain p-1.5 transition duration-200 group-hover/preview:scale-[1.01]"
             loading="lazy"
             onerror="handleCaseImageError(this)"
           />
-          <div class="case-svg-fallback hidden">${item.svgIllustration}</div>
+          <div class="px-3 py-1.5 bg-white border-t border-slate-200/80 text-[11px] text-slate-500 flex items-center justify-between">
+            <span>Пример материалов</span>
+            <span class="text-blue-600 font-semibold">Увеличить ↗</span>
+          </div>
         </div>
       `;
     }
@@ -1098,8 +1137,10 @@
 
         card.innerHTML = `
           <div>
-            ${renderCaseVisual(item, false)}
-            <div class="p-5 space-y-2.5">
+            <div class="border-b border-slate-100">
+              ${item.svgIllustration}
+            </div>
+            <div class="p-5 space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <span class="text-[11px] font-bold uppercase tracking-wider text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full">
                   ${item.categoryLabel}
@@ -1115,7 +1156,7 @@
                 ${item.summary}
               </p>
               ${item.externalUrl ? `
-                <div class="pt-1">
+                <div class="pt-0.5">
                   <a
                     href="${item.externalUrl}"
                     target="_blank"
@@ -1126,10 +1167,11 @@
                   </a>
                 </div>
               ` : ''}
+              ${renderCaseScreenshot(item, false)}
             </div>
           </div>
 
-          <div class="px-5 pb-5 pt-2 flex items-center justify-between gap-2">
+          <div class="px-5 pb-5 pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
             <div class="flex flex-wrap gap-1">
               ${item.tools.slice(0, 2).map((t) => `<span class="text-[11px] px-2 py-0.5 rounded bg-slate-100 text-slate-600">${t}</span>`).join('')}
             </div>
@@ -1145,6 +1187,10 @@
         `;
 
         card.querySelector('[data-open-case]').addEventListener('click', () => openCaseModal(item));
+        const previewBox = card.querySelector('[data-open-case-img]');
+        if (previewBox) {
+          previewBox.addEventListener('click', () => openCaseModal(item));
+        }
         grid.appendChild(card);
       });
     }
@@ -1167,10 +1213,20 @@
     function openCaseModal(caseItem) {
       document.getElementById('caseModalCategory').textContent = caseItem.categoryLabel;
       document.getElementById('caseModalTitle').textContent = caseItem.title;
-      document.getElementById('caseModalIllustration').innerHTML = renderCaseVisual(caseItem, true);
+      document.getElementById('caseModalIllustration').innerHTML = caseItem.svgIllustration;
       document.getElementById('caseModalTask').textContent = caseItem.task;
       document.getElementById('caseModalResult').textContent = caseItem.result;
       document.getElementById('caseModalSolution').textContent = caseItem.solution;
+
+      const screenshotWrap = document.getElementById('caseModalScreenshotWrap');
+      const screenshotBox = document.getElementById('caseModalScreenshot');
+      if (caseItem.imageBase) {
+        screenshotBox.innerHTML = renderCaseScreenshot(caseItem, true);
+        screenshotWrap.classList.remove('hidden');
+      } else {
+        screenshotBox.innerHTML = '';
+        screenshotWrap.classList.add('hidden');
+      }
 
       const extBox = document.getElementById('caseModalExternalBox');
       const extLink = document.getElementById('caseModalExternalLink');
